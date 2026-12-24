@@ -643,9 +643,17 @@
         <button class="btn-sec" id="closeAcctBtn" type="button">✕ 關閉</button>
       </div>
       <div class="set-group" style="background:#e3f2fd; border-color:#195b9c;">
-        <div style="font-size:13px; font-weight:800; color:#195b9c;">目前使用中的題庫空間</div>
-        <div id="acctCurrentTitle" style="font-size:18px; font-weight:900; margin-top:4px;">🌐 預設共用庫</div>
-        <button class="btn-sec" id="logoutAcctBtn" type="button" style="margin-top:8px; display:none;">登出回共用庫</button>
+        <div style="font-size:13px; font-weight:800; color:#195b9c;">目前使用中的本機設定檔</div>
+        <div id="acctCurrentTitle" style="font-size:18px; font-weight:900; margin-top:4px;">🌐 預設共用設定</div>
+        <button class="btn-sec" id="logoutAcctBtn" type="button" style="margin-top:8px; display:none;">登出回共用設定</button>
+        <div id="legacyBox" style="display:none; margin-top:10px;">
+          <div style="font-size:13px; font-weight:800; line-height:1.6;">這個帳號在舊版保存過一份題庫（只存在這台裝置）。新版不再自動載入或保存它；要保留的話，請先載入，再到「📚 雲端題庫」按「匯入遊戲目前的題目」存到雲端。</div>
+          <button class="btn-sec" id="legacyLoadBtn" type="button" style="margin-top:6px;">📥 載入舊版本機題庫</button>
+          <button class="btn-sec" id="legacyClearBtn" type="button" style="margin-top:6px;">🗑 清除舊版本機題庫</button>
+        </div>
+      </div>
+      <div class="set-group" style="background:#fff8e1; border-color:#f59f00;">
+        <div style="font-size:13.5px; font-weight:800; line-height:1.6;">ℹ️ 這裡的帳號只會把「時間、體力、電腦強度」等<b>遊戲設定</b>存在這台裝置，<b>不保存題目</b>，也不是雲端老師帳號。題庫請用首頁的「📚 雲端題庫」（老師 Email 登入）。</div>
       </div>
 
       <div class="set-group">
@@ -1034,7 +1042,7 @@
     }
     function loadSpaceData() {
       const data = curAcct && accts[curAcct] ? accts[curAcct] : null;
-      $('bank').value = (data && data.bank) ? data.bank : DEFAULT_BANK;
+      // 題庫改由雲端題庫管理；這裡只載入遊戲設定，不再自動套用舊版保存的題目
       if (data && data.unit) $('unit').value = data.unit;
       if (data && data.min) $('min').value = data.min;
       if (data && data.init) $('init').value = data.init;
@@ -1043,7 +1051,8 @@
       if (data && data.foe) $('foe').value = data.foe;
       if (data && data.lv) $('lv').value = data.lv;
       $('acctBadge').textContent = curAcct || '預設共用庫';
-      $('acctCurrentTitle').textContent = curAcct ? `🔑 ${curAcct}（專屬獨立庫）` : '🌐 預設共用庫';
+      $('acctCurrentTitle').textContent = curAcct ? `🔑 ${curAcct}（本機設定檔）` : '🌐 預設共用設定';
+      $('legacyBox').style.display = (curAcct && accts[curAcct] && accts[curAcct].bank) ? 'block' : 'none';
       $('logoutAcctBtn').style.display = curAcct ? 'inline-flex' : 'none';
       renderSavedAccts();
     }
@@ -1064,6 +1073,25 @@
       });
     }
     loadSpaceData();
+    $('bank').value = DEFAULT_BANK;   // 每次開啟頁面都從預設題目開始；題目請從「📚 雲端題庫」載入
+
+    /* 舊版本機題庫：只在老師明確按下時載入（供搬到雲端），並標記為舊資料，雲端登出時一併清除 */
+    $('legacyLoadBtn').onclick = () => {
+      const data = curAcct && accts[curAcct];
+      if (!data || !data.bank) return;
+      $('bank').value = data.bank; $('bank').dataset.src = 'legacy';
+      const m = $('acctMsg'); m.style.display = 'block'; m.className = 'status-msg ok';
+      m.textContent = '✅ 已載入舊版題庫到遊戲。請到「📚 雲端題庫」→「匯入遊戲目前的題目」存到雲端。';
+      sfx('ok');
+    };
+    $('legacyClearBtn').onclick = () => {
+      const data = curAcct && accts[curAcct];
+      if (!data || !data.bank) return;
+      if (!confirm('確定清除這個帳號在這台裝置保存的舊版題庫嗎？（帳號與遊戲設定會保留，無法復原）')) return;
+      delete data.bank; saveAccts();
+      if ($('bank').dataset.src === 'legacy') { $('bank').value = DEFAULT_BANK; delete $('bank').dataset.src; }
+      loadSpaceData(); sfx('ok');
+    };
 
     /* 帳號視窗互動 */
     $('openAcctBtn').onclick = () => { sfx('tap'); $('acctMsg').style.display = 'none'; $('accountOv').classList.remove('hide'); };
@@ -1098,7 +1126,6 @@
           pin,
           secQ: $('acctSecQIn').value.trim(),
           secA: $('acctSecAIn').value.trim(),
-          bank: $('bank').value,
           unit: $('unit').value,
           min: $('min').value,
           init: $('init').value,
@@ -1127,7 +1154,6 @@
     $('saveTeacherBtn').onclick = () => {
       if (curAcct && accts[curAcct]) {
         Object.assign(accts[curAcct], {
-          bank: $('bank').value,
           unit: $('unit').value,
           min: $('min').value,
           init: $('init').value,
@@ -1139,7 +1165,7 @@
         saveAccts();
       }
       $('msg').className = 'status-msg ok';
-      $('msg').textContent = '✅ 設定與題庫已套用並儲存！';
+      $('msg').textContent = '✅ 設定已套用並儲存；本場遊戲使用目前的題目（題庫請用「📚 雲端題庫」保存）。';
       sfx('ok');
       setTimeout(() => $('teacherOv').classList.add('hide'), 600);
     };
@@ -1261,7 +1287,10 @@
       mpPlayers = data.players || {};
       if (data.status === 'playing' && data.mapSeed !== playedSeed && data.endTime - Date.now() > 1000) {
         playedSeed = data.mapSeed;
-        if (data.bankText) $('bank').value = data.bankText;
+        if (data.bankText) {
+          if ($('bank').value !== data.bankText && preRoomBank === null) preRoomBank = $('bank').value;   // 離開房間時還原
+          $('bank').value = data.bankText;
+        }
         startMpGame(data);
       } else if (G && G.on && G.mp) {
         G.own = Object.assign({}, data.own);
@@ -1359,7 +1388,8 @@
     const T = 40, ROWS = 14;
     const solid = new Set();
     let maxGeneratedCol = -1;
-    let mapRnd = Math.random, playedSeed = null, pendingLost = [], lastSent = '';
+    let mapRnd = Math.random, playedSeed = null, pendingLost = [], lastSent = '', preRoomBank = null;
+    const restoreRoomBank = () => { if (preRoomBank !== null) { $('bank').value = preRoomBank; preRoomBank = null; } };
     let obstacles = []; // 隨機障礙物（蘑菇、烏龜）
     let skyObstacles = []; // 天空飛行障礙物（小鳥、老鷹、蝙蝠、蜜蜂）
     let items = [];     // 從天而降的體力道具（星星、糖果）
@@ -1519,6 +1549,7 @@
       if (G) G.on = false;
       stopBgm();
       window.MpCloud?.leaveRoom();
+      restoreRoomBank();
       $('quiz').close();
       $('game').hidden = true;
       $('home').hidden = false;
@@ -1967,6 +1998,7 @@
     $('again').onclick = () => {
       $('mpAgain').hidden = true;
       window.MpCloud?.leaveRoom();
+      restoreRoomBank();
       $('game').hidden = true;
       $('home').hidden = false;
       $('mpLobby').hidden = true;
